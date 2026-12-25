@@ -89,6 +89,8 @@
   .hero .rot{font-size:.8rem;color:var(--hero-ink);font-weight:600}
   .hero .val{font-size:1.9rem;font-weight:700;color:var(--hero-val);letter-spacing:-.02em;margin-top:2px}
   .hero .dica{font-size:.78rem;color:var(--hero-ink);opacity:.85;margin-top:2px}
+  .hero .selo{display:inline-block;border:1px solid currentColor;border-radius:999px;
+              padding:0 7px;font-size:.72rem;font-weight:700;margin-left:2px;opacity:1}
   .kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 14px;border-top:1px solid var(--line);font-size:.9rem}
   .kv span{color:var(--ink-2)}
   .kv b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -270,6 +272,43 @@
   body.com-teclado .folha{bottom:var(--teclado-h,0px);max-height:calc(92vh - var(--teclado-h,0px))}
   body.com-teclado main{padding-bottom:calc(var(--teclado-h,0px) + 24px)}
   body.com-teclado #toast{bottom:calc(var(--teclado-h,0px) + 14px)}
+  /* ---------- busca ---------- */
+  .lupa{
+    width:36px;height:36px;border-radius:999px;display:grid;place-items:center;flex:none;
+    background:var(--surface);border:1px solid var(--line);color:var(--ink-2);
+  }
+  .lupa:active{background:var(--accent-soft);color:var(--accent)}
+  .buscat{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column}
+  .buscat .cab{
+    display:flex;align-items:center;gap:8px;flex:none;background:var(--bg);
+    padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;border-bottom:1px solid var(--line);
+  }
+  .buscat .voltar{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--ink-2);flex:none}
+  .buscat .voltar:active{background:var(--surface)}
+  .buscat input{
+    flex:1;min-width:0;border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px;
+    background:var(--field);color:var(--ink);font-family:inherit;font-size:1rem;outline:none;
+  }
+  .buscat input:focus{border-color:var(--accent)}
+  .buscat .limpar{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;color:var(--ink-3);flex:none}
+  .buscat .lista{flex:1;overflow-y:auto;padding:2px 0 calc(env(safe-area-inset-bottom) + 24px)}
+  .buscat .vazio{padding:30px 22px;text-align:center;font-size:.88rem;color:var(--ink-3);line-height:1.65}
+  .buscat .grupo{padding:14px 16px 6px;font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+  .buscat .res{
+    display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:baseline;width:100%;
+    text-align:left;padding:11px 16px;border:0;border-bottom:1px solid var(--line);
+    background:transparent;font-family:inherit;
+  }
+  .buscat .res:active{background:var(--accent-soft)}
+  .buscat .res .d{grid-column:1;font-size:.95rem;color:var(--ink)}
+  .buscat .res .v{grid-column:2;font-size:.92rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink-2)}
+  .buscat .res .v.p{color:var(--pos)}
+  .buscat .res .v.n{color:var(--neg)}
+  .buscat .res .meta{grid-column:1/-1;font-size:.78rem;color:var(--ink-3);display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px}
+  .buscat .res .tag{border:1px solid var(--line);border-radius:999px;padding:1px 7px;font-size:.71rem;line-height:1.55;color:var(--ink-3)}
+  .buscat .res .tag.ok{border-color:var(--pos);color:var(--pos)}
+  .buscat .res .tag.ag{border-color:var(--info);color:var(--info)}
+  .buscat mark{background:var(--warn-soft);color:inherit;border-radius:3px;padding:0 1px}
 </style>
 </head>
 <body>
@@ -315,6 +354,9 @@
 <div id="app" class="hidden">
   <div class="topo">
     <h1 id="titulo">Conta corrente</h1>
+    <button class="lupa" id="btn-busca" type="button" aria-label="Buscar lançamentos">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+    </button>
     <button class="sync" id="sync"><i></i><span>—</span></button>
   </div>
   <main>
@@ -375,6 +417,20 @@
 
 <div class="veu hidden" id="veu"></div>
 <div class="folha hidden" id="folha"></div>
+<!-- ============ BUSCA ============ -->
+<div class="buscat hidden" id="busca">
+  <div class="cab">
+    <button class="voltar" id="busca-voltar" type="button" aria-label="Voltar">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <input type="text" id="busca-q" placeholder="Buscar em todos os anos…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    <button class="limpar hidden" id="busca-limpar" type="button" aria-label="Limpar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="lista" id="busca-res"></div>
+</div>
+
 <div id="toast"></div>
 
 <!-- teclado próprio dos campos de valor: sem ponto nem vírgula (os centavos entram sozinhos) -->
@@ -865,6 +921,72 @@ function calcularFatura(y, m){
           orcamento, disponivel: orcamento - total};
 }
 /* o mês da dimensão é o de VENCIMENTO da fatura; ela fecha no mês anterior */
+/* soma das compras fixas e parceladas que caem num mês — o que já está
+   comprometido da fatura antes de qualquer compra variável */
+function comprometidoDoMes(y, m){
+  let fixas = 0, parceladas = 0, n = 0;
+  comprasDoMes(y, m).forEach(it=>{
+    n++;
+    if(it.compra.tipo === "parcelada") parceladas += it.valor;
+    else fixas += it.valor;
+  });
+  return {fixas:fixas, parceladas:parceladas, total:fixas + parceladas, itens:n};
+}
+
+/* duração aproximada do ciclo da fatura que vence no mês (28 a 31 dias) */
+function diasDoCiclo(y, m){
+  const d2 = new Date(dataFechamento(y, m) + "T00:00:00");
+  if(isNaN(d2.getTime())) return 30;
+  const d1 = new Date(d2.getTime());
+  d1.setMonth(d1.getMonth() - 1);
+  const n = Math.round((d2 - d1) / 86400000);
+  return (n > 0 && n < 70) ? n : 30;
+}
+
+
+/* Escala do gasto diário permitido — mesma régua do HTML do PC.
+   O mesmo valor por dia pesa diferente conforme o que ainda falta percorrer:
+   R$ 150 por dia com o mês inteiro pela frente aperta; os mesmos R$ 150
+   faltando cinco dias, não. */
+function esforcoDiario(y, m, c, diario, dias){
+  if(diario === null || dias === null || dias <= 0) return null;
+
+  if(!c.orcamento)
+    return {rotulo:"sem referência", cor:"var(--ink-3)", ritmo:null,
+            nota:"Defina o orçamento deste mês no computador para a escala ter uma régua."};
+
+  if(c.disponivel < 0)
+    return {rotulo:"estourado", cor:"var(--neg)", ritmo:null,
+            nota:"O total previsto da fatura já passou do orçamento em " + fmt(-c.disponivel) + "."};
+
+  const comp  = comprometidoDoMes(y, m);
+  const ciclo = diasDoCiclo(y, m);
+  const varv  = c.orcamento - comp.total;
+  if(varv <= 0 || ciclo <= 0)
+    return {rotulo:"sem referência", cor:"var(--ink-3)", ritmo:null,
+            nota:"As compras fixas e parceladas do mês já consomem todo o orçamento."};
+
+  const ritmo  = varv / ciclo;
+  const folga  = diario / ritmo;
+  const faixas = [
+    {rotulo:"crítico",  cor:"var(--neg)"},
+    {rotulo:"apertado", cor:"var(--warn)"},
+    {rotulo:"no ritmo", cor:"var(--info)"},
+    {rotulo:"folgado",  cor:"var(--pos)"}
+  ];
+  let i = folga < 0.5 ? 0 : (folga < 0.8 ? 1 : (folga < 1.15 ? 2 : 3));
+  let nota = "Ritmo que o orçamento assumiu: " + fmt(ritmo) + " por dia (" + fmt(varv) +
+             " de orçamento variável em " + ciclo + " dias do ciclo). Você está com " +
+             Math.round(folga * 100) + "% desse ritmo.";
+  if(dias <= 7 && i < 3){
+    i++;
+    nota += " Faltam só " + dias + (dias === 1 ? " dia" : " dias") + " e sobram " +
+            fmt(c.disponivel) + " para percorrer, então o estrago possível é pequeno — " +
+            "por isso a escala alivia um nível.";
+  }
+  return {rotulo:faixas[i].rotulo, cor:faixas[i].cor, nota:nota, folga:folga, ritmo:ritmo};
+}
+
 function dataFechamento(y, m){
   const mm = mesCartao(y, m, true);
   if(mm.fechamento) return mm.fechamento;
@@ -956,6 +1078,63 @@ function saldoInicial(y, m, guard){
   if(py < anoBase() || !state.anos[String(py)]) return 0;
   return saldoInicial(py, pm, guard + 1) + resultado(py, pm).resultado;
 }
+/* ---------------- saldo real em conta (regime de caixa) ----------------
+   Receitas, despesas e resultado seguem o regime de competência: contam o
+   que pertence ao mês, marcado ou não. O saldo em conta é outra coisa — é
+   dinheiro que já entrou ou já saiu, não importa a que mês pertença.
+   Por isso parte da última âncora conhecida (o saldo inicial informado à
+   mão mais recente que não seja de mês futuro) e soma todo lançamento
+   marcado dali em diante, atravessando meses e anos. Uma despesa de
+   janeiro paga em dezembro já sai daqui, como saiu da conta de verdade. */
+function saldoEmCaixa(){
+  const vazio = {valor:0, futuros:0, ancora:null};
+  if(!state || !state.anos) return vazio;
+  const anos = Object.keys(state.anos).map(Number).filter(n => isFinite(n)).sort((a, b)=> a - b);
+  if(!anos.length) return vazio;
+
+  /* âncora: o saldo inicial informado à mão mais recente até o mês corrente.
+     Um saldo inicial posto num mês futuro é projeção, não conciliação, e por
+     isso não serve de âncora. Sem nenhum, começa do primeiro mês do arquivo. */
+  let ay = anos[0], am = 0, manual = false;
+  anos.forEach(y=>{
+    const a = state.anos[String(y)];
+    if(!a || !Array.isArray(a.meses)) return;
+    a.meses.forEach((mm, m)=>{
+      if(!mm || mm.saldoInicialManual === null || mm.saldoInicialManual === undefined) return;
+      if(y > ANO_HOJE || (y === ANO_HOJE && m > MES_HOJE)) return;
+      ay = y; am = m; manual = true;
+    });
+  });
+
+  let valor = saldoInicial(ay, am), futuros = 0;
+  anos.forEach(y=>{
+    const a = state.anos[String(y)];
+    if(!a || !Array.isArray(a.meses)) return;
+    for(let m = 0; m < 12; m++){
+      if(y < ay || (y === ay && m < am)) continue;
+      const r = resultado(y, m);
+      valor += r.recEfet - r.despEfet;
+      if(y < ANO_HOJE || (y === ANO_HOJE && m <= MES_HOJE)) continue;
+      const mes = a.meses[m];                       // conta o que já foi efetivado à frente
+      if(!mes) continue;
+      if(Array.isArray(mes.lancamentos)) mes.lancamentos.forEach(l=>{
+        if(l.efetivado && (Number(l.valor) || 0)) futuros++;
+      });
+      if(mes.fatura && mes.fatura.efetivado && faturaValor(y, m)) futuros++;
+    }
+  });
+  return {valor:valor, futuros:futuros, ancora:{ano:ay, mes:am, manual:manual}};
+}
+
+/* texto explicativo embaixo do saldo atual */
+function dicaCaixa(caixa, pendentes){
+  const partes = ["o que está na conta hoje"];
+  if(pendentes) partes.push(pendentes + (pendentes === 1 ? " a marcar neste mês" : " a marcar neste mês"));
+  if(caixa.futuros) partes.push(caixa.futuros +
+    (caixa.futuros === 1 ? " já efetivado em mês à frente" : " já efetivados em meses à frente"));
+  return partes.join(" · ");
+}
+
 function saldoInicialDerivado(y, m){
   let py = y, pm = m - 1;
   if(pm < 0){ py = y - 1; pm = 11; }
@@ -1574,11 +1753,12 @@ function desenharMes(){
 
   const r = resultado(y, m);
   const si = saldoInicial(y, m);
+  const caixa = saldoEmCaixa();
   $("mes-resumo").innerHTML =
     '<div class="card">' +
       '<div class="hero"><div class="rot">Saldo atual</div>' +
-        '<div class="val num">' + fmt(si + r.recEfet - r.despEfet) + '</div>' +
-        '<div class="dica">' + (r.pendentes ? r.pendentes + (r.pendentes === 1 ? " lançamento a marcar" : " lançamentos a marcar") : "tudo do mês já efetivado") + '</div></div>' +
+        '<div class="val num">' + fmt(caixa.valor) + '</div>' +
+        '<div class="dica">' + dicaCaixa(caixa, r.pendentes) + '</div></div>' +
       '<div class="kv"><span>Saldo inicial</span><b>' + fmt(si) + '</b></div>' +
       '<div class="kv"><span>Receitas</span><b class="p">' + fmt(r.receitas) + '</b></div>' +
       '<div class="kv"><span>Despesas</span><b class="n">' + fmt(r.despesas) + '</b></div>' +
@@ -1866,8 +2046,197 @@ function tecEsconder(){
     try{ history.back(); }catch(e){ tecIgnorarPop--; }
   }
 }
+/* ======================= BUSCA ======================= */
+/* Percorre todos os anos do arquivo: lançamentos da conta corrente e compras
+   fixas/parceladas do cartão. Só leitura. A linha da fatura fica de fora de
+   propósito (aparece em todo mês e inundaria os resultados); as caixinhas
+   também, porque o app ainda não tem a dimensão Investimentos. */
+let buscaNoHist = false, buscaTimer = null;
+
+const semAcento = t => String(t === null || t === undefined ? "" : t)
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function termosDe(termo){
+  return semAcento(termo).trim().split(/\s+/).filter(x => x.length > 0);
+}
+
+function trechoRealcado(texto, termos){
+  const frag = document.createDocumentFragment();
+  const t = String(texto === null || texto === undefined ? "" : texto);
+  const na = semAcento(t);
+  const poe = x => frag.appendChild(document.createTextNode(x));
+  if(na.length !== t.length || !termos || !termos.length){ poe(t); return frag; }
+
+  let faixas = [];
+  termos.forEach(q=>{
+    let i = na.indexOf(q);
+    while(i >= 0){ faixas.push([i, i + q.length]); i = na.indexOf(q, i + 1); }
+  });
+  if(!faixas.length){ poe(t); return frag; }
+
+  faixas.sort((a, b)=> a[0] - b[0]);
+  const juntas = [faixas[0]];
+  for(let k = 1; k < faixas.length; k++){
+    const u = juntas[juntas.length - 1];
+    if(faixas[k][0] <= u[1]) u[1] = Math.max(u[1], faixas[k][1]);
+    else juntas.push(faixas[k]);
+  }
+
+  let pos = 0;
+  juntas.forEach(f=>{
+    if(f[0] > pos) poe(t.slice(pos, f[0]));
+    const mk = el("mark"); mk.textContent = t.slice(f[0], f[1]);
+    frag.appendChild(mk);
+    pos = f[1];
+  });
+  if(pos < t.length) poe(t.slice(pos));
+  return frag;
+}
+
+function buscar(termo){
+  const termos = termosDe(termo);
+  if(semAcento(termo).trim().length < 2 || !termos.length || !state) return [];
+  const casa = texto => { const n = semAcento(texto); return termos.every(x => n.indexOf(x) >= 0); };
+  const lanc = [], compras = [];
+
+  Object.keys(state.anos || {}).forEach(chave=>{
+    const a = state.anos[chave], y = Number(chave);
+    if(!a || !Array.isArray(a.meses) || !isFinite(y)) return;
+    a.meses.forEach((mm, m)=>{
+      if(!mm || !Array.isArray(mm.lancamentos)) return;
+      mm.lancamentos.forEach(l=>{
+        if(!casa(l.desc)) return;
+        const sec = SECOES.filter(x => x.id === l.secao)[0];
+        lanc.push({grupo:"Conta corrente", onde:"cc", y:y, m:m,
+                   desc:l.desc, valor:Number(l.valor) || 0,
+                   receita:(l.tipo === "receita"),
+                   secao:sec ? sec.nome : l.secao,
+                   rec:l.tipoRec || "variavel", parcela:l.parcela, parcelas:l.parcelas,
+                   efetivado:!!l.efetivado, agendado:!!l.agendado});
+      });
+    });
+  });
+
+  const compradas = (state.cartao && state.cartao.compras) || {};
+  Object.keys(compradas).forEach(id=>{
+    const c = compradas[id];
+    if(!c || !c.inicio || !casa(c.desc)) return;
+    compras.push({grupo:"Cartão de crédito", onde:"cartao",
+                  y:c.inicio.ano, m:c.inicio.mes, desc:c.desc,
+                  valor:Number(c.valor) || 0, receita:false,
+                  rec:c.tipo, parcelas:c.parcelas});
+  });
+
+  const porData = (a, b) => (a.y - b.y) || (a.m - b.m) || String(a.desc).localeCompare(String(b.desc), "pt-BR");
+  lanc.sort(porData);
+  compras.sort(porData);
+  return lanc.concat(compras);
+}
+
+function buscaLinha(r, termos){
+  const b = el("button", "res");
+  b.type = "button";
+
+  const d = el("span", "d");
+  d.appendChild(trechoRealcado(r.desc, termos));
+  b.appendChild(d);
+
+  const v = el("span", "v " + (r.receita ? "p" : "n"));
+  v.textContent = (r.receita ? "+" : "−") + fmt(r.valor);
+  b.appendChild(v);
+
+  const meta = el("span", "meta");
+  const onde = el("span");
+  onde.textContent = (r.onde === "cc")
+    ? MESES[r.m] + " " + r.y + " · " + r.secao
+    : "a partir de " + MESES_CURTO[r.m] + " " + r.y;
+  meta.appendChild(onde);
+
+  const tag = (texto, cls) => { const x = el("span", "tag" + (cls ? " " + cls : "")); x.textContent = texto; return x; };
+  if(r.onde === "cc"){
+    if(r.rec === "parcelada" && r.parcela) meta.appendChild(tag(r.parcela + "/" + r.parcelas));
+    else if(r.rec === "fixa")              meta.appendChild(tag("fixa"));
+    if(r.agendado)  meta.appendChild(tag("agendado", "ag"));
+    if(r.efetivado) meta.appendChild(tag(r.receita ? "recebido" : "pago", "ok"));
+  } else {
+    meta.appendChild(tag(r.rec === "parcelada" ? r.parcelas + "x" : "fixa"));
+  }
+  b.appendChild(meta);
+
+  b.addEventListener("click", ()=>{
+    buscaFechar();
+    if(r.onde === "cc"){ ano = r.y; mesVis = r.m; aba = "mes"; }
+    else { cart.ano = r.y; cart.mes = r.m; aba = "cartao"; }
+    desenhar();
+    window.scrollTo(0, 0);
+  });
+  return b;
+}
+
+function buscaDesenhar(){
+  const termo = $("busca-q").value.trim();
+  const termos = termosDe(termo);
+  const lista = buscar(termo);
+  const out = $("busca-res");
+  out.innerHTML = "";
+  $("busca-limpar").classList.toggle("hidden", !termo);
+
+  if(semAcento(termo).length < 2){
+    const v = el("div", "vazio");
+    v.textContent = "Digite ao menos duas letras. A busca percorre todos os anos — lançamentos da conta corrente e compras fixas e parceladas do cartão.";
+    out.appendChild(v);
+    return;
+  }
+  if(!lista.length){
+    const v = el("div", "vazio");
+    v.textContent = "Nada encontrado para “" + termo + "”.";
+    out.appendChild(v);
+    return;
+  }
+
+  let grupo = "";
+  lista.forEach(r=>{
+    if(r.grupo !== grupo){
+      grupo = r.grupo;
+      const n = lista.filter(x => x.grupo === grupo).length;
+      const g = el("div", "grupo");
+      g.textContent = grupo + " · " + n + (n === 1 ? " resultado" : " resultados");
+      out.appendChild(g);
+    }
+    out.appendChild(buscaLinha(r, termos));
+  });
+}
+
+function buscaAbrir(){
+  if(tec) tec.inp.blur();                     // fecha o teclado de valores, se aberto
+  $("busca").classList.remove("hidden");
+  $("busca-q").value = "";
+  buscaDesenhar();
+  if(!buscaNoHist){ try{ history.pushState({fpmBusca:true}, ""); buscaNoHist = true; }catch(e){} }
+  setTimeout(()=> $("busca-q").focus(), 40);
+}
+/* doPop = true quando quem fechou foi o botão voltar do aparelho */
+function buscaFechar(doPop){
+  $("busca").classList.add("hidden");
+  $("busca-q").blur();
+  if(!doPop && buscaNoHist){ buscaNoHist = false; try{ history.back(); }catch(e){} }
+}
+
+$("btn-busca").addEventListener("click", buscaAbrir);
+$("busca-voltar").addEventListener("click", ()=> buscaFechar());
+$("busca-limpar").addEventListener("click", ()=>{
+  $("busca-q").value = "";
+  buscaDesenhar();
+  $("busca-q").focus();
+});
+$("busca-q").addEventListener("input", ()=>{
+  clearTimeout(buscaTimer);
+  buscaTimer = setTimeout(buscaDesenhar, 110);
+});
+
 window.addEventListener("popstate", ()=>{
   if(tecIgnorarPop > 0){ tecIgnorarPop--; return; }
+  if(buscaNoHist){ buscaNoHist = false; buscaFechar(true); return; }
   if(!tecNoHist) return;
   tecNoHist = false;
   if(tec) tec.inp.blur(); else tecEsconder();
@@ -2306,15 +2675,29 @@ function desenharCalc(){
   const iso = dataFechamento(y, m);
   const dias = diasAte(iso);
   const diario = (dias !== null && dias > 0) ? c.disponivel / dias : null;
+  const esf   = esforcoDiario(y, m, c, diario, dias);
+  const comp  = comprometidoDoMes(y, m);
+  const varv  = c.orcamento - comp.total;
+  const ciclo = diasDoCiclo(y, m);
   const kvx = (rot, val, expl, cls) => '<div class="kv' + (cls ? " " + cls : "") + '"><span>' + rot + "<small>" + expl + "</small></span><b>" + val + "</b></div>";
   $("cart-calc").innerHTML =
     '<div class="card">' +
       '<div class="hero"><div class="rot">Gasto diário permitido</div>' +
         '<div class="val num" style="' + (diario !== null && diario < 0 ? "color:var(--neg)" : "") + '">' + (diario === null ? "—" : fmt(diario)) + "</div>" +
-        '<div class="dica">até o fechamento · ' + diasTexto(dias) + "</div></div>" +
+        '<div class="dica">até o fechamento · ' + diasTexto(dias) +
+          (esf ? ' · <span class="selo" style="color:' + esf.cor + '">' + esf.rotulo + "</span>" : "") +
+          (esf && esf.ritmo ? '<br>ritmo do orçamento ' + fmt(esf.ritmo) + "/dia" : "") + "</div></div>" +
       '<div class="kv"><span>Sobra do orçamento</span><b class="' + (c.disponivel < 0 ? "n" : "p") + '">' + fmt(c.disponivel) + "</b></div>" +
       '<div class="kv"><span>Total previsto da fatura</span><b>' + fmt(c.total) + "</b></div>" +
       '<div class="kv"><span>Orçamento</span><b>' + fmt(c.orcamento) + "</b></div>" +
+      kvx("Comprometido no mês",
+          comp.total ? fmt(comp.total) : "—",
+          comp.itens ? "fixas e parceladas que caem aqui"
+                     : "nenhuma compra fixa ou parcelada neste mês") +
+      kvx("Orçamento variável",
+          c.orcamento ? fmt(varv) : "—",
+          c.orcamento ? "sobra para o dia a dia · ≈ " + fmt(varv / ciclo) + "/dia em " + ciclo + " dias"
+                      : "defina o orçamento para ver") +
       '<div class="kv"><span>Fecha em</span><input type="date" id="c-fech" value="' + iso + '"></div>' +
       '<details class="como"><summary>Como chegamos a esse valor</summary>' +
         kvx("Compras variáveis", fmt(c.variaveis), "faturas em aberto + empenhado − fixas já lançadas") +
@@ -2322,6 +2705,7 @@ function desenharCalc(){
         kvx("Fatura — total parcial", fmt(c.parcial), "o que a fatura já acumula hoje", "total") +
         kvx("Fixas ou parceladas previstas", fmt(c.aPrever), "ainda devem entrar até o fechamento") +
         kvx("Total previsto da fatura", fmt(c.total), "parcial + previstas − as em transição", "total") +
+        (esf ? '<div class="kv"><span style="font-weight:400">' + esf.nota + "</span></div>" : "") +
       "</details>" +
     "</div>";
   $("c-fech").addEventListener("change", e=>{
