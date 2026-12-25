@@ -2102,7 +2102,13 @@ function tecConcluir(){
   if(!c.alterado) c.inp.value = c.original;
   else {
     const t = c.t.slice();
-    while(t.length && !tecNum(t[t.length - 1])) t.pop();      // "100,00+" → "100,00"
+    /* apara a conta pela metade: "100,00+" → "100,00". Um **fator** também é um
+       fim válido: sem essa condição, "36,00×3" perdia o ×3 ao sair do campo e
+       voltava a valer R$ 36,00 (defeito relatado pelo usuário em 25/12/2026). */
+    while(t.length && !tecNum(t[t.length - 1]) && !tecFat(t[t.length - 1])) t.pop();
+    /* fator terminado em vírgula ("×1,") fica só com a parte inteira */
+    const ult = t[t.length - 1];
+    if(tecFat(ult) && ult.charAt(ult.length - 1) === ".") t[t.length - 1] = ult.slice(0, -1);
     c.inp.value = tecTexto(t);
   }
   clearTimeout(tecTimer);
