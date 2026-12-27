@@ -2823,6 +2823,8 @@ function desenharCalc(){
   const diario = (!c.semOrcamento && !fechada && diasE !== null && diasE > 0)
                  ? c.disponivel / diasE : null;
   const esf   = esforcoDiario(y, m, c, diario, diasE, fechada, futura);
+  /* o valor acompanha a cor do selo, como no PC; negativo fica vermelho */
+  const corVal = (diario === null) ? "" : (diario < 0 ? "var(--neg)" : (esf ? esf.cor : ""));
   const janela = c.semOrcamento ? "sem orçamento definido"
     : (fechada || (diasE !== null && diasE < 0)) ? ""
     : futura ? ("ao longo do ciclo · " + diasE + (diasE === 1 ? " dia" : " dias"))
@@ -2831,7 +2833,7 @@ function desenharCalc(){
   $("cart-calc").innerHTML =
     '<div class="card">' +
       '<div class="hero"><div class="rot">Gasto diário permitido</div>' +
-        '<div class="val num" style="' + (diario !== null && diario < 0 ? "color:var(--neg)" : "") + '">' + (diario === null ? "—" : fmt(diario)) + "</div>" +
+        '<div class="val num"' + (corVal ? ' style="color:' + corVal + '"' : "") + '>' + (diario === null ? "—" : fmt(diario)) + "</div>" +
         '<div class="dica">' + janela +
           (esf ? (janela ? " · " : "") + '<span class="selo" style="color:' + esf.cor + '">' + esf.rotulo + "</span>" : "") +
           "</div></div>" +
