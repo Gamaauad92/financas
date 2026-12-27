@@ -16,7 +16,7 @@
     --ink:#1d1d1a; --ink-2:#5f5f58; --ink-3:#8c8c83;
     --accent:#2f6f5e; --accent-soft:#e8f1ee; --on-accent:#ffffff;
     --pos:#1f7a52; --neg:#b0402f;
-    --warn:#8a6412; --warn-soft:#f7efdc;
+    --warn:#8a6412; --warn-soft:#f7efdc; --alerta:#a4521f;
     --info:#2b5f86; --info-soft:#e4eef6;
     --hero-ink:#2a5c50; --hero-val:#1f4d42;
     --field:#ffffff; --del-bg:#f2e5e2;
@@ -32,7 +32,7 @@
       --ink:#e9ece9; --ink-2:#a4ada9; --ink-3:#78827e;
       --accent:#5fbfa2; --accent-soft:#16302a; --on-accent:#0d1110;
       --pos:#5ecfa0; --neg:#e8836c;
-      --warn:#d8b872; --warn-soft:#2e2718;
+      --warn:#d8b872; --warn-soft:#2e2718; --alerta:#e09a72;
       --info:#83bbe4; --info-soft:#16242e;
       --hero-ink:#8fd9c0; --hero-val:#a7e6d0;
       --field:#101514; --del-bg:#3a201c;
@@ -490,7 +490,7 @@ const el  = (tag, cls) => { const n = document.createElement(tag); if(cls) n.cla
 function evalExpr(raw){
   if(raw === null || raw === undefined) return 0;
   let s = String(raw).trim().replace(/^=/,"").replace(/R\$/gi,"").replace(/\s+/g,"")
-          .replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-");
+          .replace(/[x×]/gi,"*").replace(/÷/g,"/").replace(/−/g,"-");
   if(!s) return 0;
   if(s.indexOf(",") >= 0) s = s.replace(/\./g,"").replace(/,/g,".");
   if(!/^[0-9+\-*/().]+$/.test(s)) return NaN;
@@ -921,9 +921,11 @@ function calcularFatura(y, m){
   const aPrever   = transicao + previstas;
   // as em transição já aparecem dentro das compras variáveis, então não somam de novo
   const total     = parcial + aPrever - transicao;
-  const orcamento = orcEfetivo(y, m).valor;
+  const ef = orcEfetivo(y, m);
+  const orcamento = ef.valor;
+  /* “nenhum orçamento definido em mês nenhum” é diferente de “orçamento de R$ 0” */
   return {faturas, empenhado, lancadas, transicao, previstas, aPrever, variaveis, parcial, total,
-          orcamento, disponivel: orcamento - total};
+          orcamento, semOrcamento: ef.ano === null, disponivel: orcamento - total};
 }
 /* o mês da dimensão é o de VENCIMENTO da fatura; ela fecha no mês anterior */
 /* soma das compras fixas e parceladas que caem num mês — o que já está
@@ -949,47 +951,96 @@ function diasDoCiclo(y, m){
 }
 
 
-/* Escala do gasto diário permitido — mesma régua do HTML do PC.
+/* Escala do gasto diário permitido — mesma régua nos dois arquivos.
    O mesmo valor por dia pesa diferente conforme o que ainda falta percorrer:
    R$ 150 por dia com o mês inteiro pela frente aperta; os mesmos R$ 150
-   faltando cinco dias, não. */
-function esforcoDiario(y, m, c, diario, dias){
-  if(diario === null || dias === null || dias <= 0) return null;
+   faltando cinco dias, não. A tabela abaixo não é fórmula, é o julgamento de
+   quem usa: cada célula cruza uma faixa de gasto diário permitido com uma
+   faixa de dias que faltam. É monotônica nos dois eixos — poder gastar menos
+   por dia nunca melhora o selo, e faltar menos dia nunca o piora. */
+const ESF_CORTES = [300, 250, 200, 150];   /* piso de cada faixa de valor, em reais */
+const ESF_DIAS   = [20, 12, 6, 1];         /* piso de cada faixa de dias */
+const ESF_NIVEIS = [
+  {rotulo:"Folgado",      cor:"var(--pos)"},
+  {rotulo:"No ritmo",     cor:"var(--info)"},
+  {rotulo:"Sem folga",    cor:"var(--warn)"},
+  {rotulo:"Apertado",     cor:"var(--alerta)"},
+  {rotulo:"Vai estourar", cor:"var(--neg)"}
+];
+/* linhas: 20+ · 12 a 19 · 6 a 11 · 1 a 5 ; colunas: as cinco faixas de valor */
+const ESF_TABELA = [
+  [0, 1, 2, 3, 4],
+  [0, 1, 1, 2, 4],
+  [0, 0, 1, 1, 4],
+  [0, 0, 0, 1, 3]
+];
+const ESF_CINZA = "var(--ink-3)";
 
-  if(!c.orcamento)
-    return {rotulo:"sem referência", cor:"var(--ink-3)", ritmo:null,
-            nota:"Defina o orçamento deste mês no computador para a escala ter uma régua."};
+/* Dias que contam para o gasto diário permitido.
+   Para a fatura em curso são os dias que ainda faltam até o fechamento. Para
+   uma fatura futura é o ciclo inteiro dela — do dia seguinte ao fechamento da
+   fatura anterior até o seu próprio fechamento. Sem isso, olhar abril em
+   dezembro diluiria a sobra do orçamento por um trimestre, e o esforço
+   inicial de cada mês seria impossível de consultar. */
+function diasDoEsforco(y, m){
+  const fim = new Date(dataFechamento(y, m) + "T00:00:00");
+  if(isNaN(fim.getTime())) return null;
+  let py = y, pm = m - 1;
+  if(pm < 0){ pm = 11; py = y - 1; }
+  const ant  = new Date(dataFechamento(py, pm) + "T00:00:00");
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const futura = !isNaN(ant.getTime()) && ant > hoje;
+  const base = futura ? ant : hoje;
+  return {dias: Math.round((fim - base) / 86400000), futura: futura};
+}
 
-  if(c.disponivel < 0)
-    return {rotulo:"estourado", cor:"var(--neg)", ritmo:null,
+/* textos das faixas, para a explicação do selo */
+function esfFaixaValor(col){
+  const u = ESF_CORTES.length - 1;
+  if(col === 0) return fmt(ESF_CORTES[0]) + " ou mais por dia";
+  if(col > u)   return "menos de " + fmt(ESF_CORTES[u]) + " por dia";
+  return "entre " + fmt(ESF_CORTES[col]) + " e " + fmt(ESF_CORTES[col - 1] - 0.01) + " por dia";
+}
+function esfFaixaDias(lin){
+  const u = ESF_DIAS.length - 1;
+  if(lin === 0) return ESF_DIAS[0] + " dias ou mais";
+  if(lin >= u)  return ESF_DIAS[u] + " a " + (ESF_DIAS[u - 1] - 1) + " dias";
+  return ESF_DIAS[lin] + " a " + (ESF_DIAS[lin - 1] - 1) + " dias";
+}
+
+/* Os quatro estados de fora da tabela vêm antes dela, nesta ordem. */
+function esforcoDiario(y, m, c, diario, dias, fechada, futura){
+  /* 1. sem orçamento não há régua: a tela mostra "—" e não há selo */
+  if(c.semOrcamento) return null;
+
+  /* 2. fatura fechada — pelo valor informado na conta corrente ou pela data */
+  if(fechada || (dias !== null && dias < 0))
+    return {rotulo:"Fatura já fechada", cor:ESF_CINZA,
+            nota:"Esta fatura já fechou. Não há mais gasto a permitir."};
+
+  /* 3. fecha hoje: não existe "por dia" */
+  if(dias === 0)
+    return {rotulo:"Fecha hoje", cor:ESF_CINZA,
+            nota:"A fatura fecha hoje. Ainda cabem " + fmt(c.disponivel) + " dentro do orçamento."};
+
+  if(dias === null || diario === null) return null;
+
+  /* 4. o total previsto já passou do orçamento */
+  if(diario < 0)
+    return {rotulo:"Estourado", cor:"var(--neg)",
             nota:"O total previsto da fatura já passou do orçamento em " + fmt(-c.disponivel) + "."};
 
-  const comp  = comprometidoDoMes(y, m);
-  const ciclo = diasDoCiclo(y, m);
-  const varv  = c.orcamento - comp.total;
-  if(varv <= 0 || ciclo <= 0)
-    return {rotulo:"sem referência", cor:"var(--ink-3)", ritmo:null,
-            nota:"As compras fixas e parceladas do mês já consomem todo o orçamento."};
-
-  const ritmo  = varv / ciclo;
-  const folga  = diario / ritmo;
-  const faixas = [
-    {rotulo:"crítico",  cor:"var(--neg)"},
-    {rotulo:"apertado", cor:"var(--warn)"},
-    {rotulo:"no ritmo", cor:"var(--info)"},
-    {rotulo:"folgado",  cor:"var(--pos)"}
-  ];
-  let i = folga < 0.5 ? 0 : (folga < 0.8 ? 1 : (folga < 1.15 ? 2 : 3));
-  let nota = "Ritmo que o orçamento assumiu: " + fmt(ritmo) + " por dia (" + fmt(varv) +
-             " de orçamento variável em " + ciclo + " dias do ciclo). Você está com " +
-             Math.round(folga * 100) + "% desse ritmo.";
-  if(dias <= 7 && i < 3){
-    i++;
-    nota += " Faltam só " + dias + (dias === 1 ? " dia" : " dias") + " e sobram " +
-            fmt(c.disponivel) + " para percorrer, então o estrago possível é pequeno — " +
-            "por isso a escala alivia um nível.";
-  }
-  return {rotulo:faixas[i].rotulo, cor:faixas[i].cor, nota:nota, folga:folga, ritmo:ritmo};
+  /* 5. a tabela */
+  let lin = 0;
+  while(lin < ESF_DIAS.length - 1 && dias < ESF_DIAS[lin]) lin++;
+  let col = 0;
+  while(col < ESF_CORTES.length && diario < ESF_CORTES[col]) col++;
+  const nv = ESF_NIVEIS[ESF_TABELA[lin][col]];
+  const nota = "Sobram " + fmt(c.disponivel) + " para " + dias +
+               (dias === 1 ? " dia" : " dias") + (futura ? " de ciclo" : "") + ", ou seja, " +
+               fmt(diario) + " por dia. Na sua escala, " + esfFaixaValor(col) + " com " +
+               esfFaixaDias(lin) + " pela frente \u00e9 \u201c" + nv.rotulo + "\u201d.";
+  return {rotulo:nv.rotulo, cor:nv.cor, nota:nota, linha:lin, coluna:col};
 }
 
 function dataFechamento(y, m){
@@ -1939,7 +1990,7 @@ function tecLer(txt){
   const t = [];
   if(s.charAt(0) === "="){ t.push("="); s = s.slice(1); }
   s = s.replace(/R\$/gi, "").replace(/\s+/g, "").replace(/−/g, "-")
-       .replace(/×/g, "*").replace(/÷/g, "/");
+       .replace(/[x×]/gi, "*").replace(/÷/g, "/");   /* a letra x também: texto vindo do PC */
   if(!s) return t;
   if(!/^[0-9.,+\-*\/]+$/.test(s)) return null;
   const virgula = s.indexOf(",") >= 0;      // mesma regra do evalExpr: com vírgula, o ponto é de milhar
@@ -2068,7 +2119,7 @@ function tecDigitar(txt){                   // teclado físico ou texto colado, 
   String(txt || "").split("").forEach(ch=>{
     if(/\d/.test(ch) || ch === "+" || ch === "=") tecTecla(ch);
     else if(ch === "-" || ch === "−") tecTecla("-");
-    else if(ch === "*" || ch === "×") tecTecla("*");
+    else if(ch === "*" || ch === "×" || ch === "x" || ch === "X") tecTecla("*");
     else if(ch === "/" || ch === "÷") tecTecla("/");
     else if(ch === "," || ch === ".") tecTecla(",");
   });
@@ -2762,20 +2813,33 @@ function desenharCalc(){
   const y = cart.ano, m = cart.mes;
   const c = calcularFatura(y, m);
   const iso = dataFechamento(y, m);
-  const dias = diasAte(iso);
-  const diario = (dias !== null && dias > 0) ? c.disponivel / dias : null;
-  const esf   = esforcoDiario(y, m, c, diario, dias);
+  const dias = diasAte(iso);              /* calendário puro, para “fecha em” */
+  const esfD = diasDoEsforco(y, m);       /* janela do esforço: dias restantes ou o ciclo inteiro */
+  const diasE = esfD ? esfD.dias : null;
+  const futura = !!(esfD && esfD.futura);
+  /* o valor real da fatura mora no mês da conta corrente, não no do cartão */
+  const mmFat = getMes(y, m, true);
+  const fechada = mmFat.fatura.real !== null && mmFat.fatura.real !== undefined;
+  const diario = (!c.semOrcamento && !fechada && diasE !== null && diasE > 0)
+                 ? c.disponivel / diasE : null;
+  const esf   = esforcoDiario(y, m, c, diario, diasE, fechada, futura);
+  const janela = c.semOrcamento ? "sem orçamento definido"
+    : (fechada || (diasE !== null && diasE < 0)) ? ""
+    : futura ? ("ao longo do ciclo · " + diasE + (diasE === 1 ? " dia" : " dias"))
+    : ("até o fechamento · " + diasTexto(dias));
   const kvx = (rot, val, expl, cls) => '<div class="kv' + (cls ? " " + cls : "") + '"><span>' + rot + "<small>" + expl + "</small></span><b>" + val + "</b></div>";
   $("cart-calc").innerHTML =
     '<div class="card">' +
       '<div class="hero"><div class="rot">Gasto diário permitido</div>' +
         '<div class="val num" style="' + (diario !== null && diario < 0 ? "color:var(--neg)" : "") + '">' + (diario === null ? "—" : fmt(diario)) + "</div>" +
-        '<div class="dica">até o fechamento · ' + diasTexto(dias) +
-          (esf ? ' · <span class="selo" style="color:' + esf.cor + '">' + esf.rotulo + "</span>" : "") +
+        '<div class="dica">' + janela +
+          (esf ? (janela ? " · " : "") + '<span class="selo" style="color:' + esf.cor + '">' + esf.rotulo + "</span>" : "") +
           "</div></div>" +
-      '<div class="kv"><span>Sobra do orçamento</span><b class="' + (c.disponivel < 0 ? "n" : "p") + '">' + fmt(c.disponivel) + "</b></div>" +
+      (c.semOrcamento
+        ? '<div class="kv"><span>Sobra do orçamento</span><b>—</b></div>'
+        : '<div class="kv"><span>Sobra do orçamento</span><b class="' + (c.disponivel < 0 ? "n" : "p") + '">' + fmt(c.disponivel) + "</b></div>") +
       '<div class="kv"><span>Total previsto da fatura</span><b>' + fmt(c.total) + "</b></div>" +
-      '<div class="kv"><span>Orçamento</span><b>' + fmt(c.orcamento) + "</b></div>" +
+      '<div class="kv"><span>Orçamento</span><b>' + (c.semOrcamento ? "—" : fmt(c.orcamento)) + "</b></div>" +
       '<div class="kv"><span>Fecha em</span><input type="date" id="c-fech" value="' + iso + '"></div>' +
       '<details class="como"><summary>Como chegamos a esse valor</summary>' +
         kvx("Compras variáveis", fmt(c.variaveis), "faturas em aberto + empenhado − fixas já lançadas") +
